@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding Judge</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 20px auto; padding: 0 12px; }
+  input, button, select { padding: 8px; margin: 4px 0; }
+  textarea { width: 100%; height: 200px; font-family: monospace; }
+</style>
+</head>
+<body>
+<h2>Coding Judge (Python)</h2>
+<div id="auth">
+  <input id="name" placeholder="Name (signup only)"><input id="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password (8+)">
+  <button onclick="sign('login')">Log in</button><button onclick="sign('signup')">Sign up</button>
+</div>
+<select id="problem"></select>
+<textarea id="code" placeholder="Write Python code here"></textarea>
+<button onclick="submitCode()">Submit</button> <b id="verdict"></b>
+<h3>Leaderboard</h3>
+<ol id="board"></ol>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+let token;
+const $ = (id) => document.getElementById(id);
+
+async function api(url, body) {
+  const res = await fetch('/api' + url, body && { method: 'POST', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token } });
+  const data = await res.json();
+  if (!res.ok) { alert(data.error); throw new Error(data.error); }
+  return data;
+}
+async function sign(type) {
+  ({ token } = await api('/' + type, { name: $('name').value, email: $('email').value, password: $('password').value }));
+  $('auth').textContent = 'Logged in';
+}
+async function submitCode() {
+  $('verdict').textContent = 'Running...';
+  try {
+    const { verdict } = await api('/submit', { problemId: $('problem').value, code: $('code').value });
+    $('verdict').textContent = verdict;
+  } catch { $('verdict').textContent = ''; }
+}
+function show(rows) {
+  $('board').replaceChildren(...rows.map((r) => {
+    const li = document.createElement('li');
+    li.textContent = `${r.name}: ${r.solved} solved`;
+    return li;
+  }));
+}
+api('/problems').then((list) => $('problem').replaceChildren(...list.map((p) => new Option(p.title, p.id))));
+api('/leaderboard').then(show);
+io().on('leaderboard', show);
+</script>
+</body>
+</html>
